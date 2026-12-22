@@ -1,0 +1,79 @@
+#!/bin/sh
+set -eu
+
+BASE=/dtb/amlogic/meson-gxl-s905x-p212.dtb
+LEGACY=/dtb/amlogic/meson-gxl-s905x-geniatech-atv495max.dtb
+CUSTOM=/atv495max/meson-gxl-s905x-geniatech-atv495max.dtb
+CONF=/boot/extlinux/extlinux.conf
+NODE=/soc/bus@c1100000/serial@84c0/bluetooth
+
+mountpoint -q /boot || {
+    echo "ERROR: /boot is not mounted" >&2
+    exit 1
+}
+
+[ -f "/boot$BASE" ] && [ -f "$CONF" ] || {
+    echo "ERROR: Original DTB or boot configuration not found" >&2
+    exit 1
+}
+
+update_config() {
+    TMP_CONF=$(mktemp /boot/extlinux/.atv495max.XXXXXX)
+
+    if ! awk -v base="$BASE" -v legacy="$LEGACY" \
+        -v custom="$CUSTOM" -v target="$1" '
+        tolower($1) == "fdt" &&
+        ($2 == base || $2 == legacy || $2 == custom) {
+            print "  fdt " target
+            found = 1
+            next
+        }
+        { print }
+        END { if (!found) exit 1 }
+    ' "$CONF" > "$TMP_CONF"; then
+        rm -f "$TMP_CONF"
+        echo "ERROR: Unsupported extlinux configuration" >&2
+        return 1
+    fi
+
+    if ! cmp -s "$TMP_CONF" "$CONF"; then
+        mv -f "$TMP_CONF" "$CONF"
+    else
+        rm -f "$TMP_CONF"
+    fi
+}
+
+if [ "${1:-}" = "--restore" ]; then
+    update_config "$BASE"
+    sync
+    exit 0
+fi
+
+COMPAT=$(fdtget "/boot$BASE" "$NODE" compatible)
+
+case "$COMPAT" in
+    brcm,bcm43438-bt|brcm,bcm43540-bt) ;;
+    *)
+        echo "ERROR: Unsupported Bluetooth node: $COMPAT" >&2
+        exit 1
+        ;;
+esac
+
+mkdir -p /boot/atv495max
+
+TMP_DTB=$(mktemp /boot/atv495max/.dtb.XXXXXX)
+trap 'rm -f "$TMP_DTB"' EXIT
+
+cp "/boot$BASE" "$TMP_DTB"
+
+fdtput -t s "$TMP_DTB" "$NODE" compatible brcm,bcm43540-bt
+fdtput -t u "$TMP_DTB" "$NODE" max-speed 2000000
+
+if ! cmp -s "$TMP_DTB" "/boot$CUSTOM"; then
+    mv -f "$TMP_DTB" "/boot$CUSTOM"
+fi
+
+update_config "$CUSTOM"
+sync
+
+echo "Geniatech ATV495Max DTB configured successfully."

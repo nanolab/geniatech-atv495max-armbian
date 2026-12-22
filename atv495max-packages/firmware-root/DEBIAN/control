@@ -1,0 +1,8 @@
+Package: geniatech-atv495max-firmware
+Version: 1.0-1
+Architecture: all
+Section: non-free-firmware
+Priority: optional
+Maintainer: Local Builder <root@localhost>
+Description: Wi-Fi and Bluetooth firmware for Geniatech ATV495Max
+ Broadcom BCM4354 firmware and board-specific NVRAM configuration.

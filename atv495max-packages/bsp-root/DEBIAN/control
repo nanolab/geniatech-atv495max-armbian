@@ -1,0 +1,9 @@
+Package: geniatech-atv495max-bsp
+Version: 1.0-1
+Architecture: all
+Section: admin
+Priority: optional
+Depends: device-tree-compiler, bluez, geniatech-atv495max-firmware
+Maintainer: Local Builder <root@localhost>
+Description: Board support for Geniatech ATV495Max
+ Device Tree configuration for Broadcom BCM4354 Bluetooth.
